@@ -1,0 +1,28 @@
+# A tag like v1.0.0 tests and builds the app on GitHub, and publishes the disk image.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+  id-token: write # With attestations, for a signed statement that the image was built from this source.
+  attestations: write
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag has to be the version
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+      - run: scripts/test.sh
+      - run: pipx install dmgbuild==1.6.5
+      - run: scripts/build.sh --dist
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: build/Pawgress.dmg
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed -n "/^## $(cat VERSION)/,/^## /p" CHANGELOG.md | sed '/^## /d' > build/notes.md
+          gh release create "$GITHUB_REF_NAME" build/Pawgress.dmg build/Pawgress.dmg.sha256 --title "Pawgress $(cat VERSION)" --notes-file build/notes.md
