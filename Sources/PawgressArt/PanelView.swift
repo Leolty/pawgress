@@ -93,7 +93,9 @@ final class PanelView: NSView {
         resize()
         let appear = CABasicAnimation(keyPath: "opacity")
         appear.fromValue = 0
-        appear.duration = 0.2
+        appear.beginTime = CACurrentMediaTime() + 0.12 // Not before there is black behind it.
+        appear.duration = 0.16
+        appear.fillMode = .backwards
         more.layer?.add(appear, forKey: "opacity")
     }
 

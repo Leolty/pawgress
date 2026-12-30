@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawgress: three creatures that watch your agents</title>
+<meta name="description" content="Three small creatures beside your MacBook’s notch show whether Claude, Codex and Gemini are working, waiting for you or done, and for how long. Free and open source, for Mac.">
+<meta name="theme-color" content="#0f0e23">
+<link rel="canonical" href="https://leoii22.com/pawgress/">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://leoii22.com/pawgress/">
+<meta property="og:title" content="Pawgress: three creatures that watch your agents">
+<meta property="og:description" content="Look up, and you know who is busy and who finished how long ago. They live beside the notch, on the page as well.">
+<meta property="og:image" content="https://leoii22.com/pawgress/page/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="page/jersey.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="page/page.css">
+<link rel="modulepreload" href="page/creatures.js">
+<link rel="modulepreload" href="page/scene.js">
+<link rel="modulepreload" href="page/notch.js">
+<script>document.documentElement.classList.add('live');</script>
+<script type="module" src="page/page.js" onerror="document.documentElement.classList.remove('live')"></script>
+</head>
+<body>
+
+<header class="menubar">
+  <nav aria-label="Page"><a href="#evening">Pawgress</a><a href="#try">Try It</a><a href="#moods">What They Do</a><a href="#styles">Styles</a><a href="#get">Get It</a></nav>
+  <div><a href="https://github.com/Leolty/pawgress">Source on GitHub</a><time></time></div>
+</header>
+<div class="notch" id="notch" role="group" tabindex="0"></div>
+
+<main>
+  <section class="evening" id="evening">
+    <div class="screen">
+      <canvas id="land" aria-hidden="true"></canvas>
+      <div class="sky">
+        <div class="intro">
+          <h1 class="hidden">Pawgress</h1>
+          <p class="lead">Look up. You’ll know.</p>
+          <p>Three small creatures live beside your MacBook’s notch. They show whether Claude, Codex and Gemini are working, waiting for you or done, and for how long.</p>
+          <p class="buy"><a class="button steps" data-download href="https://github.com/Leolty/pawgress/releases/latest/download/Pawgress.dmg">Download for Mac</a><a class="button second steps needs" href="#try">Try it here</a></p>
+        </div>
+        <div class="caption" data-from="0.06" data-to="0.2"><div class="clock">5:00 PM</div><p>You give all three something to do, and go back to your own work.</p></div>
+        <div class="caption" data-from="0.215" data-to="0.365"><div class="clock">5:12 PM</div><p>Codex is done. It jumps for joy, and starts to count the minutes.</p></div>
+        <div class="caption" data-from="0.385" data-to="0.53"><div class="clock">5:14 PM</div><p>Claude has a question. It hops and waves until you answer.</p></div>
+        <div class="caption" data-from="0.55" data-to="0.69"><div class="clock">5:34 PM</div><p>Gemini has a plan. Codex has been done for a while, and looks around for something to do.</p></div>
+        <div class="caption" data-from="0.71" data-to="0.85"><div class="clock">7:00 PM</div><p>Still nothing new? They fall asleep. The longer ago it was, the calmer they are.</p></div>
+        <div class="caption" data-from="0.875" data-to="1.01"><div class="clock">10:30 PM</div><p>You never opened a window to check. You just looked up.</p></div>
+      </div>
+      <p class="hint">Click a creature to give it work, or scroll to let the evening pass.</p>
+      <img class="still" src="pictures/banner.webp" alt="Claude types on a laptop, Codex smiles and Gemini sleeps on top of the name Pawgress">
+    </div>
+  </section>
+
+  <section class="try" id="try">
+    <div class="stay">
+      <h2>Now you’re the boss</h2>
+      <p class="say">This is the panel you get when you point at the notch. Give them work, and watch it. Click a card for more.</p>
+      <div class="desks"></div>
+      <div class="knobs">
+        <button class="button second small steps" id="skip" type="button">Skip half an hour</button>
+        <div class="choice steps" id="detail" role="radiogroup" aria-label="How much the panel says"><button type="button" data-value="compact" aria-checked="false">Compact</button><button type="button" data-value="standard" aria-checked="true">Standard</button><button type="button" data-value="full" aria-checked="false">Everything</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="part" id="moods">
+    <h2>You can read them from the corner of your eye</h2>
+    <p class="say">The more there is to know, the more they move. Whoever has been done for hours is asleep and leaves you alone.</p>
+    <ul class="moods">
+      <li class="steps" data-mood="working"><canvas></canvas><b>Types</b>is working in at least one chat</li>
+      <li class="steps" data-mood="waiting"><canvas></canvas><b>Waves</b>waits for your answer</li>
+      <li class="steps" data-mood="cheering"><canvas></canvas><b>Jumps, smiles</b>has just finished</li>
+      <li class="steps" data-mood="resting"><canvas></canvas><b>Looks around</b>finished more than 5 minutes ago</li>
+      <li class="steps" data-mood="asleep"><canvas></canvas><b>Sleeps</b>finished more than half an hour ago</li>
+      <li class="steps" data-mood="faded"><canvas></canvas><b>Fades</b>finished more than 3 hours ago</li>
+      <li class="steps" data-mood="dizzy"><canvas></canvas><b>Sees stars</b>was stopped by an error or a limit</li>
+    </ul>
+  </section>
+
+  <section class="wide" id="styles">
+    <div class="part">
+      <h2>Dress them as you like</h2>
+      <p class="say">Six styles, and each creature can wear its own. What you choose here, they wear on the whole page. Look at the notch.</p>
+      <div class="closet"></div>
+      <p class="all"><button class="button small steps" id="surprise" type="button">Surprise me</button><button class="button second small steps" id="pixel" type="button">Back to Pixel</button></p>
+      <img class="still" src="pictures/styles.webp" alt="All three creatures in six styles">
+    </div>
+  </section>
+
+  <section class="part" id="manners">
+    <h2>Good manners</h2>
+    <dl class="facts">
+      <div><dt>They only look</dt><dd>Pawgress can’t control an agent. It needs <b>no hooks, no account and no permissions</b>, and it never goes online. It reads the notes that the agents already keep on your Mac, and leaves your logins alone.</dd></div>
+      <div><dt>They’re light</dt><dd>Every picture is drawn in advance, and macOS plays them. That takes <b>less than half a percent of one processor core</b> on an M1 Pro, and about 20 MB of memory.</dd></div>
+      <div><dt>They stay out of the way</dt><dd>They live in the menu bar beside the notch. Clicks go through them, and there’s no icon in the Dock. You decide who stands on which side, who is hidden, and whether there are sounds.</dd></div>
+      <div><dt>They know all your chats</dt><dd>In a terminal, in the agent’s own app or in <a href="https://github.com/stablyai/orca">Orca</a>, it’s all the same to them. A number says how many are working, and a yellow <b>!</b> that another one needs you.</dd></div>
+    </dl>
+  </section>
+
+  <section class="morning" id="get">
+    <canvas id="dawn" aria-hidden="true"></canvas>
+    <div class="get">
+      <h2>Take them home</h2>
+      <p class="started" id="started" role="status"></p>
+      <ol>
+        <li class="steps"><p><a class="button steps" data-download href="https://github.com/Leolty/pawgress/releases/latest/download/Pawgress.dmg">Download for Mac</a></p><p>Then drag Pawgress into your Applications folder. It’s free, for macOS 14 or later, Apple silicon and Intel.</p></li>
+        <li class="steps"><p><b>Open Pawgress</b></p><p>The first time, macOS says that it can’t check the app. Click <b>Done</b>.</p></li>
+        <li class="steps"><p><b>Tell macOS that it’s fine</b></p><p>Open <b>System Settings</b>, then <b>Privacy &amp; Security</b>. Scroll down and click <b>Open Anyway</b>. You only do this once.</p></li>
+      </ol>
+      <p class="why">Apple checks apps only for developers with a paid membership, and Pawgress doesn’t have one. GitHub builds every release from the public source code. You can also <a href="https://github.com/Leolty/pawgress#building">build it yourself</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Built by <a href="https://claude.com/claude-code">Claude Code</a> (Opus 5.6), directed by <a href="https://github.com/Leolty">Leolty</a>. <a href="https://github.com/Leolty/pawgress">Source on GitHub</a>, MIT License.</p>
+  <p>From the same house: <a href="https://leoii22.com/purrsor/">Purrsor</a>, a cat that chases your mouse pointer, and <a href="https://leoii22.com/quitsy/">Quitsy</a>, a spider that shows what your Mac has been hanging on to.</p>
+  <p>Not made or endorsed by Anthropic, OpenAI or Google. Their names and logos belong to them, and Claude’s creature follows the one in Claude Code.</p>
+</footer>
+</body>
+</html>

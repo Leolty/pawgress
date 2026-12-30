@@ -1,0 +1,10 @@
+name: An idea
+description: A new style, another agent, or something you miss.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What do you have in mind?
+    validations:
+      required: true

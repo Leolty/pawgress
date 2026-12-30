@@ -1,0 +1,31 @@
+name: Something is wrong
+description: A creature shows the wrong thing, a limit is off, or something looks broken.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what was the agent really doing? For a picture, check that you're happy to share the names of your chats.
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Which agent?
+      options: [Claude, Codex, Gemini (Antigravity), All of them, It's something else]
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where was the chat?
+      placeholder: Terminal, the agent's own app, Orca...
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Pawgress shows its own at the bottom of the settings. The agent's version helps most, because agents change their files without telling anybody.
+      placeholder: Pawgress 1.0.1, macOS 26.1, Claude Code 2.1
+    validations:
+      required: true

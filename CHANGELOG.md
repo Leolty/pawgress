@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- When you click a card in the panel, its last chats no longer show up a moment before there is room for them.
+- The window of the disk image has a landscape of its own.
+
 ## 1.0.0
 
 The first version.

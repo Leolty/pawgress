@@ -108,6 +108,7 @@ func drawNotch(to path: String, moods: [[Mood]], preferences: Preferences, chose
 let arguments = Array(CommandLine.arguments.dropFirst())
 switch (arguments.first, arguments.count) {
 case ("status", 1): printStatus()
+case ("film", 2): try MainActor.assumeIsolated { try film(to: arguments[1]) }
 case ("icon", 2): try drawIcon(to: arguments[1])
 case ("notch", 3...5):
     let moods = arguments[2].split(separator: ",").map { $0.split(separator: "+").compactMap { Mood(rawValue: String($0)) } }
@@ -116,6 +117,7 @@ case ("notch", 3...5):
 default:
     print("""
     usage: pawshot status
+           pawshot film <folder>
            pawshot icon <folder.iconset>
            pawshot notch <file.png> <mood,mood,mood> [preferences as JSON] [agent to click]
     several chats of one agent: working+waiting

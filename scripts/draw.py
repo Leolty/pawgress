@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw
 
 root = pathlib.Path(__file__).resolve().parent.parent
 out = root / "Art/Pictures"
+web = root / "docs/page/creatures"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(root / "Art"))
 import shapes
@@ -33,12 +34,12 @@ def dots(agent, pose, i, plain=False):
     return Image.fromarray(brush.pixels())
 
 def painted(style, agent, pose, i):
-    """One picture at the size of the notch, and one for the panel, which is twice as large."""
+    """One picture at the size of the notch, one for the panel, which is twice as large, and one for the web page."""
     shapes.use(FINE)
     layers = Layers()
     draw(layers, agent, pose, i)
     result = []
-    for zoom, thick in ((1, 1.6), (2, 1)):
+    for zoom, thick in ((1, 1.6), (2, 1), (4, 1)):
         color, alpha = STYLES[style](layers, thick)
         solid, n = np.dstack([color * alpha[..., None], alpha]), FINE // zoom
         small = solid.reshape(shapes.H * zoom, n, shapes.W * zoom, n, 4).mean((1, 3))
@@ -58,7 +59,10 @@ def row(job):
     pictures = [[dots(agent, *frame)] if style == "pixel" else painted(style, agent, *frame) for frame in FRAMES[start:start + COLUMNS]]
     return [[framed(size) for size in picture] for picture in pictures]
 
-def save(name, sheet): sheet.save(out / f"{name}.webp", lossless=name.endswith("pixel"), quality=100 if name.endswith("pixel") else 88, method=6)
+def save(name, sheet):
+    if name.startswith("web/"): sheet.save(web / f"{name[4:]}.webp", quality=78, method=4)
+    else: sheet.save(out / f"{name}.webp", lossless=name.endswith("pixel"), quality=100 if name.endswith("pixel") else 88, method=6)
+    if name.endswith("pixel"): sheet.save(web / f"{name}.webp", lossless=True, method=6)
 
 def icon():
     """The three of them below the notch."""
@@ -79,11 +83,12 @@ if __name__ == "__main__":
     wanted = sys.argv[1:] or NAMES
     if unknown := set(wanted) - set(NAMES): raise SystemExit(f"There is no style called {', '.join(sorted(unknown))}. There are: {', '.join(NAMES)}")
     out.mkdir(exist_ok=True)
+    web.mkdir(parents=True, exist_ok=True)
     jobs = [(style, agent, start) for style in wanted for agent in CREATURES for start in range(0, len(FRAMES), COLUMNS)]
     sheets = {}
     with Pool(max(1, (os.cpu_count() or 2) - 2)) as pool:
         for (style, agent, start), pictures in zip(jobs, pool.imap(row, jobs)):
-            for size, name in enumerate([f"{agent}-pixel"] if style == "pixel" else [f"{agent}-{style}-small", f"{agent}-{style}-large"]):
+            for size, name in enumerate([f"{agent}-pixel"] if style == "pixel" else [f"{agent}-{style}-small", f"{agent}-{style}-large", f"web/{agent}-{style}"]):
                 w, h = pictures[0][size].size
                 sheet = sheets.setdefault(name, Image.new("RGBA", (w * COLUMNS, h * (len(FRAMES) // COLUMNS))))
                 for i, picture in enumerate(pictures): sheet.paste(picture[size], (i * w, start // COLUMNS * h))
@@ -105,15 +110,7 @@ if __name__ == "__main__":
     samples.save(out / "samples.webp", lossless=True, method=6)
     icon().save(out / "icon.webp", quality=95)
 
-    # Everybody at work, for the readme.
-    film = []
-    for i in range(POSES["work"]):
-        stage = Image.new("RGBA", ((w + 16) * len(NAMES) + 32, (h + 12) * len(CREATURES) + 28))
-        ImageDraw.Draw(stage).rounded_rectangle((0, 0, stage.width - 1, stage.height - 1), 28, fill=(16, 16, 20, 255))
-        for y, agent in enumerate(CREATURES):
-            for x, style in enumerate(NAMES): stage.alpha_composite(cell(agent, style, i), (24 + x * (w + 16), 16 + y * (h + 12)))
-        film.append(stage)
-    (root / "docs").mkdir(exist_ok=True)
-    film[0].save(root / "docs/styles.webp", save_all=True, append_images=film[1:], duration=83, loop=0, quality=80, method=6)
+    samples.save(web / "samples.webp", lossless=True, method=6)
+    icon().resize((512, 512), Image.LANCZOS).save(root / "docs/icon.png", optimize=True)
     pictures = list(out.glob("*.webp"))
     print(f"{len(pictures)} pictures, {sum(p.stat().st_size for p in pictures) // 1024} KB")

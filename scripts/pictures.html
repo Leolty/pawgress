@@ -1,0 +1,67 @@
+<!doctype html>
+<html class="live">
+<meta charset="utf-8">
+<title>What scripts/pictures.py takes pictures of</title>
+<link rel="stylesheet" href="../docs/page/page.css">
+<style>
+  html, body { background: transparent; overflow: hidden; }
+  #stage { position: relative; overflow: hidden; }
+  #stage > canvas { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
+  :has(.words) .flag { display: none; }
+  .words { position: absolute; inset: 44px 0 auto; text-align: center; color: #fff; }
+  .words .lead { font-size: 92px; }
+  .words p + p { font: 600 27px/1.3 ui-rounded, system-ui, sans-serif; margin-top: 8px; text-shadow: 0 2px 8px rgb(42 22 56 / 0.6); }
+</style>
+<div id="stage"><canvas></canvas></div>
+<script type="module">
+  import { AGENTS, COLORS, W, H, Puppet, paintAll, clock, sheet, moodOf, shortAge } from '../docs/page/creatures.js';
+  import { Scene, NAME } from '../docs/page/scene.js';
+
+  const stage = document.querySelector('#stage'), ask = new URLSearchParams(location.search), get = (key, value) => Number(ask.get(key) ?? value);
+  const what = ask.get('what'), width = get('width', 880), height = get('height', 440), dot = get('dot', 4), sky = get('sky', 0.12);
+
+  // Seconds in the film, and what happens then. After "ended", how long ago that was.
+  const STORY = {
+    claude: [[0, 'working'], [4.4, 'waiting'], [6.8, 'working']],
+    gpt: [[0, 'working'], [1.8, 'ended', 0], [4, 'ended', 120], [5.6, 'ended', 900], [7.8, 'ended', 4000]],
+    gemini: [[0, 'ended', 4000], [2.6, 'working'], [8, 'ended', 0]],
+  };
+
+  if (what === 'button') {
+    stage.innerHTML = `<span class="button steps ${ask.get('kind') ?? ''}" style="width:256px;font-size:32px;padding:16px 0 22px">${ask.get('text')}</span>`;
+    stage.style.width = '256px';
+    window.show = () => {};
+  } else {
+    stage.style.cssText = `width:${width}px;height:${height}px`;
+    const scene = new Scene(stage.firstElementChild, { name: what === 'land' ? '' : 'PAWGRESS', floor: get('floor', 0.1) });
+    scene.fit(width, height, dot);
+    let now = 0;
+    clock.now = () => now;
+    const pets = what === 'land' ? [] : AGENTS.map((agent, i) => {
+      const box = Object.assign(document.createElement('div'), { className: 'big' }), canvas = box.appendChild(document.createElement('canvas')), flag = box.appendChild(Object.assign(document.createElement('span'), { className: 'flag' }));
+      box.style.cssText = `left:${Math.round(scene.left + NAME.width * (2 * i + 1) / 6 - W / 2) * dot}px;top:${(scene.top - 60) * dot}px;width:${W * dot}px;height:${H * dot}px`;
+      flag.style.fontSize = `${dot * 8}px`;
+      stage.append(box);
+      return { agent, box, flag, puppet: Object.assign(new Puppet(canvas, agent), { start: 0, isVisible: true }) };
+    });
+    if (what === 'card') stage.insertAdjacentHTML('beforeend', '<div class="words"><p class="lead">Look up. You’ll know.</p><p>Three creatures at your Mac’s notch watch Claude, Codex and Gemini</p></div>');
+    await Promise.all(AGENTS.map(agent => sheet(agent, 'pixel').ready));
+    /** Shows one moment, in seconds. `length` is when it starts again. */
+    window.show = (at, length = 10) => {
+      now = at * 1000;
+      scene.draw(sky, 6 - 6 * Math.cos(at / length * 2 * Math.PI));
+      for (const { agent, box, flag, puppet } of pets) {
+        const step = STORY[agent].findLast(([from]) => from <= at), [from, state, ago] = step;
+        const age = ago + (at - from), mood = moodOf({ state, at: 0 }, age);
+        const jumps = ago === 0 && puppet.mood !== mood && at - from < 0.2;
+        puppet.feel(mood, jumps);
+        box.style.setProperty('--mood', COLORS[mood]);
+        flag.textContent = state === 'ended' && !(ago === 0 && at - from < 1.4) ? shortAge(age) : '';
+      }
+      paintAll(now, true);
+    };
+    window.show(what === 'card' ? 3.6 : 0);
+  }
+  await document.fonts.load('20px Jersey');
+  window.isReady = true;
+</script>
