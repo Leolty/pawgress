@@ -24,11 +24,44 @@ public struct Chat: Equatable, Sendable {
     public var id: String
     public var title: String
     public var state: State
+    /// Set if a usage limit stopped it.
+    public var stop: LimitStop?
 
-    public init(id: String, title: String, state: State) {
+    public init(id: String, title: String, state: State, stop: LimitStop? = nil) {
         self.id = id
         self.title = title
         self.state = state
+        self.stop = stop
+    }
+}
+
+/// A usage limit that ran out in the middle of a chat.
+public struct LimitStop: Equatable, Sendable {
+    /// When the limit starts over, if the agent said so.
+    public var until: Date?
+
+    public init(until: Date?) { self.until = until }
+
+    /// Reads "resets 3:20am (America/Los_Angeles)", "resets Jan 4 at 4am (Europe/Berlin)", "try again at 9:07 AM." and "try again at Jan 4th, 2027 5:54 PM."
+    init(message: String, at: Date, zone: TimeZone = .current) {
+        guard let match = message.firstMatch(of: #/(?:resets|try again at) (?:([A-Z][a-z]{2})[a-z]* (\d{1,2})(?:st|nd|rd|th)?(?:, (\d{4}))?,? (?:at )?)?(\d{1,2})(?::(\d{2}))? ?([ap])\.?m\.?(?: \(([^)]+)\))?/#.ignoresCase()),
+              let hour = Int(match.4), (1...12).contains(hour) else { return }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = match.7.flatMap { TimeZone(identifier: String($0)) } ?? zone
+        var parts = DateComponents(hour: hour % 12 + (match.6.lowercased() == "p" ? 12 : 0), minute: match.5.flatMap { Int($0) } ?? 0, second: 0)
+        if let name = match.1 {
+            let names = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+            guard let month = names.firstIndex(of: name.lowercased()) else { return }
+            parts.month = month + 1
+            parts.day = match.2.flatMap { Int($0) }
+        }
+        if let year = match.3.flatMap({ Int($0) }) {
+            parts.year = year
+            until = calendar.date(from: parts)
+        } else {
+            // The next time that a clock shows this. The message has no seconds, so it can be the minute that has just begun.
+            until = calendar.nextDate(after: at - 60, matching: parts, matchingPolicy: .nextTime)
+        }
     }
 }
 
@@ -39,8 +72,10 @@ public struct Limit: Equatable, Sendable {
     public var left: Double
     /// Nothing is known about this while a limit is untouched.
     public var resets: Date?
-    /// When an agent or Orca noted it.
+    /// When the agent noted it.
     public var seen: Date
+    /// It has started over since then, so how much is left is only a guess.
+    public var hasReset = false
 
     public init(name: String, left: Double, resets: Date?, seen: Date) {
         self.name = name
@@ -51,14 +86,14 @@ public struct Limit: Equatable, Sendable {
 
     public static func name(minutes: Int) -> String { minutes == 10080 ? "week" : "\(minutes / 60)h" }
 
-    /// The newest note about each limit. Once a limit has started over, an old note only helps if the agent has not worked since: then all of it is left.
-    static func newest(_ notes: [Limit], lastUse: Date?, now: Date) -> [Limit] {
+    /// The newest note about each limit. Once a limit has started over, nobody knows how much is left until there is a new note: the agent may have worked on another computer.
+    static func newest(_ notes: [Limit], now: Date) -> [Limit] {
         Dictionary(grouping: notes, by: \.name).values.compactMap { notes in
             guard var limit = notes.max(by: { $0.seen < $1.seen }) else { return nil }
             if let resets = limit.resets, resets <= now {
-                if let lastUse, lastUse > resets { return nil }
+                if now.timeIntervalSince(resets) > 7 * 86400 { return nil }
                 limit.left = 1
-                limit.resets = nil
+                limit.hasReset = true
             }
             return limit
         }.sorted { ($0.name == "week" ? 1 : 0, $0.name) < ($1.name == "week" ? 1 : 0, $1.name) }
@@ -78,6 +113,14 @@ public struct AgentStatus: Equatable, Sendable {
     /// When the agent last did something, as far as the chats tell.
     func lastUse(now: Date) -> Date? {
         chats.map { if case .ended(let at, _) = $0.state { at } else { now } }.max()
+    }
+
+    /// When an agent that was stopped by a usage limit can go on. This can also be in the past.
+    public func canGoOn(now: Date) -> Date? {
+        guard let leading, case .ended(_, true) = leading.state else { return nil }
+        // Another limit may have run out as well, and then the last one counts.
+        let empty = limits.filter { $0.left < 0.005 && !$0.hasReset }.compactMap(\.resets)
+        return (empty + [leading.stop?.until].compactMap { $0 }).max()
     }
 
     /// The chats for a list: what goes on first, then what ended last.
@@ -139,6 +182,12 @@ public enum Mood: String, CaseIterable, Sendable {
     case faded
     /// Stopped by an error or a usage limit, less than 3 hours ago.
     case dizzy
+
+    /// Once a limit has started over, there is nothing wrong anymore.
+    public init(_ status: AgentStatus, now: Date) {
+        self.init(status.leading, now: now)
+        if self == .dizzy, let free = status.canGoOn(now: now), free <= now { self = .resting }
+    }
 
     public init(_ chat: Chat?, now: Date) {
         switch chat?.state {

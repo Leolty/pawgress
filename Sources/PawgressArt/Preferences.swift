@@ -57,6 +57,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var showsTitles = true
     public var showsLimits = true
     public var countsUsed = false
+    /// Whether the agents' own programs may be asked for the limits.
+    public var asksForLimits = true
     /// The seconds until it opens.
     public var openDelay = 0.35
 
@@ -65,6 +67,9 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var waitingSound = ""
 
     public init() {}
+
+    /// Who may be asked for its limits.
+    public var asked: [Agent] { asksForLimits && showsLimits && detail != .compact ? visible.map(\.agent) : [] }
 
     public var visible: [Pet] { pets.filter { $0.side != .hidden } }
 
@@ -102,6 +107,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         read(.showsTitles, &showsTitles)
         read(.showsLimits, &showsLimits)
         read(.countsUsed, &countsUsed)
+        read(.asksForLimits, &asksForLimits)
         read(.openDelay, &openDelay)
         read(.doneSound, &doneSound)
         read(.waitingSound, &waitingSound)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Codex keeps every turn, with its start and its end, in a small database that its app, its command line and Orca share.
+/// Codex keeps every turn, with its start and its end, in a small database that its app and its command line share.
 final class CodexReader {
     private let home: String
     private let listing = Listing()
@@ -18,6 +18,7 @@ final class CodexReader {
         var status: String
         var started: Date
         var completed: Date?
+        var stop: LimitStop?
     }
 
     private struct Thread {
@@ -54,7 +55,7 @@ final class CodexReader {
             } else {
                 state = .ended(at: turn.completed ?? turn.started, failed: turn.status == "failed")
             }
-            chats[turn.thread] = Chat(id: turn.thread, title: turn.title, state: state)
+            chats[turn.thread] = Chat(id: turn.thread, title: turn.title, state: state, stop: turn.stop)
         }
         return chats.values.sorted { $0.id < $1.id }
     }
@@ -75,13 +76,22 @@ final class CodexReader {
         }), let recent = Database(history)?.rows("SELECT thread_id, status, started_at, completed_at FROM thread_turns WHERE started_at IS NOT NULL ORDER BY started_at DESC LIMIT 200", {
             ($0.text(0), $0.text(1), $0.int(2), $0.isNull(3) ? nil : $0.int(3))
         }) else { return }
+        // Asked on its own, because nothing else should depend on it.
+        struct Failure: Decodable {
+            var message: String?
+            var codexErrorInfo: String?
+        }
+        let failures = Database(history)?.rows("SELECT thread_id, started_at, error_json, completed_at FROM thread_turns WHERE status = 'failed' AND error_json IS NOT NULL ORDER BY started_at DESC LIMIT 50", { row in
+            (row.text(0), row.int(1), try? JSONDecoder().decode(Failure.self, from: row.data(2)), row.isNull(3) ? row.int(1) : row.int(3))
+        }) ?? []
         stamp = current
         turns = recent.compactMap { id, status, started, completed in
             // After a long chat was compacted, its turns carry a new number, which is only part of the file's name.
             let thread = threads.first { $0.id == id } ?? threads.first { $0.rollout.hasSuffix("_\(id).jsonl") }
             if thread?.isHelper == true { return nil }
             return Turn(thread: thread?.id ?? id, title: thread?.title ?? "", rollout: thread?.rollout ?? "", status: status,
-                        started: Date(timeIntervalSince1970: Double(started)), completed: completed.map { Date(timeIntervalSince1970: Double($0)) })
+                        started: Date(timeIntervalSince1970: Double(started)), completed: completed.map { Date(timeIntervalSince1970: Double($0)) },
+                        stop: failures.first { $0.0 == id && $0.1 == started && $0.2?.codexErrorInfo == "usageLimitExceeded" }.map { LimitStop(message: $0.2?.message ?? "", at: Date(timeIntervalSince1970: Double($0.3))) })
         }
         rollouts = threads.filter { !$0.isHelper }.prefix(4).map(\.rollout)
     }

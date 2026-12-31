@@ -27,6 +27,7 @@ final class ClaudeReader {
         var status: String?
         var statusUpdatedAt: Double?
         var startedAt: Double?
+        var cwd: String?
     }
 
     /// How a transcript ends at the moment.
@@ -34,6 +35,7 @@ final class ClaudeReader {
         var at: Date
         var isOver: Bool
         var failed: Bool
+        var stop: LimitStop?
         var title: String
     }
 
@@ -43,7 +45,8 @@ final class ClaudeReader {
         var live: Set<String> = []
         for path in listing.files(in: home + "/.claude/sessions") where path.hasSuffix(".json") {
             guard let data = FileManager.default.contents(atPath: path),
-                  let session = try? JSONDecoder().decode(Session.self, from: data), isAlive(session) else { continue }
+                  let session = try? JSONDecoder().decode(Session.self, from: data), isAlive(session),
+                  session.cwd?.hasSuffix("/" + Asker.folder) != true else { continue } // That is only a question from here.
             live.insert(session.sessionId)
             let since = Date(timeIntervalSince1970: (session.statusUpdatedAt ?? session.startedAt ?? 0) / 1000)
             let state: Chat.State
@@ -70,7 +73,7 @@ final class ClaudeReader {
             guard chats[id] == nil, let ending = ending(of: file.path) else { continue }
             // Runs without a window of their own may not have a session file. They count as working while they keep writing.
             let isWriting = !live.contains(id) && !ending.isOver && now.timeIntervalSince(file.modified) < 120
-            chats[id] = Chat(id: id, title: ending.title, state: isWriting ? .working(since: ending.at) : .ended(at: ending.at, failed: ending.failed))
+            chats[id] = Chat(id: id, title: ending.title, state: isWriting ? .working(since: ending.at) : .ended(at: ending.at, failed: ending.failed), stop: isWriting ? nil : ending.stop)
             ends.append(ending.at)
         }
         return chats.values.sorted { $0.id < $1.id }
@@ -129,7 +132,8 @@ final class ClaudeReader {
                 let text = message["content"] as? String ?? parts?.compactMap { $0["text"] as? String }.last ?? ""
                 if type == "assistant" {
                     let failed = entry["isApiErrorMessage"] as? Bool == true
-                    ending = Ending(at: at, isOver: failed || !["tool_use", nil].contains(message["stop_reason"] as? String), failed: failed, title: "")
+                    ending = Ending(at: at, isOver: failed || !["tool_use", nil].contains(message["stop_reason"] as? String), failed: failed,
+                                    stop: failed && entry["error"] as? String == "rate_limit" ? LimitStop(message: text, at: at) : nil, title: "")
                 } else if !text.hasPrefix("<local-command"), !text.hasPrefix("<command-") {
                     ending = Ending(at: at, isOver: text.hasPrefix("[Request interrupted"), failed: false, title: "")
                 }
@@ -151,32 +155,35 @@ final class ClaudeReader {
 
     /// Claude Code notes the limits it last saw in its settings file. Only that part is used.
     func readLimits() -> [Limit] {
-        let path = home + "/.claude.json"
-        guard let stamp = Stamp(path) else { return [] }
-        if limits?.stamp != stamp {
-            struct Settings: Decodable {
-                struct Cache: Decodable {
-                    struct Window: Decodable {
-                        var utilization: Double?
-                        var resets_at: String?
-                    }
-                    struct Windows: Decodable {
-                        var five_hour: Window?
-                        var seven_day: Window?
-                    }
-                    var utilization: Windows?
-                    var fetchedAtMs: Double?
-                }
-                var cachedUsageUtilization: Cache?
-            }
-            let cache = FileManager.default.contents(atPath: path).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }?.cachedUsageUtilization
-            let windows = cache?.utilization, seen = Date(timeIntervalSince1970: (cache?.fetchedAtMs ?? 0) / 1000)
-            func limit(_ name: String, _ window: Settings.Cache.Window?) -> Limit? {
-                guard let used = window?.utilization, let resets = window?.resets_at.flatMap(Timestamp.parse) else { return nil }
-                return Limit(name: name, left: 1 - used / 100, resets: resets, seen: seen)
-            }
-            limits = (stamp, [limit("5h", windows?.five_hour), limit("week", windows?.seven_day)].compactMap { $0 })
-        }
+        guard let stamp = Stamp(home + "/.claude.json") else { return [] }
+        if limits?.stamp != stamp { limits = (stamp, Self.limits(home: home)?.limits ?? []) }
         return limits?.limits ?? []
+    }
+
+    static func limits(home: String) -> (seen: Date, limits: [Limit])? {
+        struct Settings: Decodable {
+            struct Cache: Decodable {
+                struct Window: Decodable {
+                    var utilization: Double?
+                    var resets_at: String?
+                }
+                struct Windows: Decodable {
+                    var five_hour: Window?
+                    var seven_day: Window?
+                }
+                var utilization: Windows?
+                var fetchedAtMs: Double?
+            }
+            var cachedUsageUtilization: Cache?
+        }
+        guard let data = FileManager.default.contents(atPath: home + "/.claude.json"), let cache = (try? JSONDecoder().decode(Settings.self, from: data))?.cachedUsageUtilization else { return nil }
+        let seen = Date(timeIntervalSince1970: (cache.fetchedAtMs ?? 0) / 1000)
+        func limit(_ name: String, _ window: Settings.Cache.Window?) -> Limit? {
+            guard let used = window?.utilization else { return nil }
+            let resets = window?.resets_at.flatMap(Timestamp.parse)
+            // Only an untouched limit has no time.
+            return used > 0 && resets == nil ? nil : Limit(name: name, left: 1 - used / 100, resets: resets, seen: seen)
+        }
+        return (seen, [limit("5h", cache.utilization?.five_hour), limit("week", cache.utilization?.seven_day)].compactMap { $0 })
     }
 }

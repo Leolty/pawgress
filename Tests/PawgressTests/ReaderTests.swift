@@ -55,6 +55,20 @@ private func stamp(_ date: Date) -> String { date.formatted(.iso8601) }
         #expect(read() == [Chat(id: "a", title: "Name", state: .working(since: ago(60)))])
     }
 
+    @Test func aQuestionFromPawgressIsNoChat() {
+        home.write(".claude/sessions/1.json", #"{"pid":1,"sessionId":"a","status":"busy","startedAt":1,"cwd":"/private/tmp/pawgress-asks"}"#)
+        #expect(read() == [])
+    }
+
+    @Test func aLimitThatStoppedAChatIsNoOrdinaryError() {
+        func failure(_ kind: String) -> String {
+            #"{"type":"assistant","isSidechain":false,"timestamp":"\#(stamp(ago(60)))","isApiErrorMessage":true,"error":"\#(kind)","message":{"stop_reason":"stop_sequence","content":[{"type":"text","text":"You've hit your 5-hour limit · resets 3am (UTC)"}]}}"# + "\n"
+        }
+        home.write(".claude/projects/p/a.jsonl", failure("rate_limit"), modified: ago(60))
+        home.write(".claude/projects/p/b.jsonl", failure("server_error"), modified: ago(60))
+        #expect(read().map(\.stop) == [LimitStop(until: Timestamp.parse("2026-12-30T03:00:00Z")), nil])
+    }
+
     @Test func aSessionThatCrashedIsNotWorking() {
         session("a", "busy", ago(5000))
         home.write(".claude/projects/p/a.jsonl", assistant(ago(4000), "tool_use"), modified: ago(4000))
@@ -134,6 +148,16 @@ private func stamp(_ date: Date) -> String { date.formatted(.iso8601) }
         fill(threads: "('a', '\(rollout)', 'Name', 'x', 'vscode', 'user', 1), ('b', '/none', '', 'Title\nmore', 'cli', 'user', 1)",
              turns: "('a', 'completed', \(at(900)), \(at(800))), ('a', 'inProgress', \(at(100)), NULL), ('b', 'failed', \(at(50)), \(at(40)))")
         #expect(read() == [Chat(id: "a", title: "Name", state: .working(since: ago(100))), Chat(id: "b", title: "Title", state: .ended(at: ago(40), failed: true))])
+    }
+
+    @Test func aTurnCanBeStoppedByALimit() {
+        home.database(".codex/state_5.sqlite", "CREATE TABLE threads (id, rollout_path, name, title, source, thread_source, updated_at);")
+        home.database(".codex/thread_history_1.sqlite", """
+        CREATE TABLE thread_turns (thread_id, status, started_at, completed_at, error_json);
+        INSERT INTO thread_turns VALUES ('a', 'failed', \(at(90)), \(at(80)), '{"message":"Try again at Jan 2nd, 2027 5:54 PM.","codexErrorInfo":"usageLimitExceeded"}'), ('b', 'failed', \(at(90)), \(at(80)), '{"message":"Oh","codexErrorInfo":{"other":1}}');
+        """)
+        #expect(read().map { $0.stop != nil } == [true, false])
+        #expect(read().first?.stop?.until != nil)
     }
 
     @Test func aTurnThatCrashedIsNotWorkingForever() {
@@ -236,40 +260,120 @@ private func stamp(_ date: Date) -> String { date.formatted(.iso8601) }
 }
 
 @Suite struct LimitTests {
-    let home = Home()
-
-    private func readings(_ series: String) { home.write("Library/Application Support/orca/orca-usage-readings.json", #"{"version":1,"series":{\#(series)}}"#) }
-    private func series(_ key: String, _ minutes: Int, _ points: [(Date, Double, Date?)]) -> String {
-        #""\#(key)":{"windowMinutes":\#(minutes),"points":[\#(points.map { "[\(Int($0.timeIntervalSince1970)),\($1),\($2.map { "\(Int($0.timeIntervalSince1970))" } ?? "null")]" }.joined(separator: ","))]}"#
-    }
-
-    @Test func orcaKnowsTheLimitsOfAntigravity() {
-        readings([series("local|antigravity|default|gemini-5h", 300, [(ago(90), 30, now + 60), (ago(40), 40, now + 60)]),
-                  series("local|antigravity|default|gemini-weekly", 10080, [(ago(30), 0, now + 9000)]),
-                  series("local|antigravity|default|3p-5h", 300, [(ago(30), 77, now + 60)]),
-                  series("local|somebody|default|session", 300, [(ago(30), 77, now + 60)])].joined(separator: ","))
-        let limits = Watcher(home: home.path).read(now: now)
-        #expect(limits[.gemini]?.limits == [Limit(name: "5h", left: 0.6, resets: now + 60, seen: ago(40)), Limit(name: "week", left: 1, resets: nil, seen: ago(30))])
-        #expect(limits[.claude]?.limits == [])
-    }
-
-    @Test func aBrokenOrMissingFileIsNoProblem() {
-        #expect(OrcaReadings(home: home.path).read().isEmpty)
-        home.write("Library/Application Support/orca/orca-usage-readings.json", #"{"version":2,"series":["#)
-        #expect(OrcaReadings(home: home.path).read().isEmpty)
-        readings(#""local|claude|default|session":{"windowMinutes":300,"points":[]}"#)
-        #expect(OrcaReadings(home: home.path).read().isEmpty)
-    }
-
     @Test func theNewestNoteCounts() {
         let old = Limit(name: "week", left: 0.89, resets: now + 60, seen: ago(9000)), new = Limit(name: "week", left: 0.75, resets: now + 60, seen: ago(10))
-        #expect(Limit.newest([old, new], lastUse: now, now: now) == [new])
-        #expect(Limit.newest([new, old], lastUse: now, now: now) == [new])
+        #expect(Limit.newest([old, new], now: now) == [new])
+        #expect(Limit.newest([new, old], now: now) == [new])
     }
 
-    @Test func aLimitThatStartedOverIsFullUntilTheNextUse() {
-        let note = Limit(name: "5h", left: 0.2, resets: ago(100), seen: ago(900))
-        #expect(Limit.newest([note], lastUse: ago(500), now: now) == [Limit(name: "5h", left: 1, resets: nil, seen: ago(900))])
-        #expect(Limit.newest([note], lastUse: ago(50), now: now) == [])
+    @Test func nobodyKnowsHowMuchIsLeftAfterAReset() {
+        let limits = Limit.newest([Limit(name: "5h", left: 0.2, resets: ago(100), seen: ago(900))], now: now)
+        #expect(limits.map(\.hasReset) == [true])
+        #expect(Limit.newest([Limit(name: "5h", left: 0.2, resets: ago(8 * 86400), seen: ago(9 * 86400))], now: now) == [])
+    }
+
+    @Test(arguments: [
+        ("You've hit your 5-hour limit · resets 3:20am (America/Los_Angeles)", "2026-12-30T11:20:00Z"),
+        ("You've hit your session limit · resets 1am (America/Los_Angeles)", "2026-12-30T09:00:00Z"),
+        ("You've hit your weekly limit · resets Jan 4 at 4am (America/Los_Angeles)", "2027-01-04T12:00:00Z"),
+        ("You’ve hit your usage limit. Upgrade to Pro or try again at 12:07 AM.", "2026-12-31T00:07:00Z"),
+        ("You’ve hit your usage limit. Try again at 1:33 AM.", "2026-12-30T01:33:00Z"),
+        ("You’ve hit your usage limit. Upgrade to Pro or try again at Jan 2nd, 2027 5:54 PM.", "2027-01-02T17:54:00Z"),
+        ("You've hit your monthly spend limit · raise it at claude.ai/settings", nil),
+    ]) func messagesSayWhenALimitResets(message: String, until: String?) {
+        // "now" is 01:33:20 on December 30 in Greenwich, which is still the 29th in Los Angeles.
+        #expect(LimitStop(message: message, at: now + 20, zone: .gmt).until == until.flatMap(Timestamp.parse))
+    }
+
+    @Test func anAgentCanGoOnWhenTheLastLimitResets() {
+        func status(_ stop: LimitStop?, failed: Bool = true, _ limits: Limit...) -> AgentStatus {
+            AgentStatus(chats: [Chat(id: "a", title: "", state: .ended(at: ago(600), failed: failed), stop: stop)], limits: limits)
+        }
+        let empty = Limit(name: "week", left: 0, resets: now + 9000, seen: now), full = Limit(name: "5h", left: 0.9, resets: now + 50, seen: now)
+        #expect(status(LimitStop(until: now + 60), full).canGoOn(now: now) == now + 60)
+        #expect(status(LimitStop(until: now + 60), full, empty).canGoOn(now: now) == now + 9000)
+        #expect(status(nil, empty).canGoOn(now: now) == now + 9000)
+        #expect(status(nil, full).canGoOn(now: now) == nil) // Some other error
+        #expect(status(nil, failed: false, empty).canGoOn(now: now) == nil)
+        #expect(Mood(status(LimitStop(until: now + 60)), now: now) == .dizzy)
+        #expect(Mood(status(LimitStop(until: ago(60))), now: now) == .resting)
+    }
+
+    @Test func askingIsRare() {
+        var rhythm = Rhythm()
+        func used(_ seconds: Double, seen: Double? = nil) -> AgentStatus {
+            AgentStatus(chats: [Chat(id: "a", title: "", state: .ended(at: ago(seconds), failed: false))], limits: seen.map { [Limit(name: "5h", left: 0.5, resets: now + 9000, seen: ago($0))] } ?? [])
+        }
+        #expect(!rhythm.isDue(.claude, AgentStatus(), .looking, now: now)) // Never used
+        #expect(rhythm.isDue(.claude, used(5000), .background, now: now)) // Nothing known yet
+        #expect(!rhythm.isDue(.claude, used(5000, seen: 4000), .background, now: now)) // Not used since
+        #expect(rhythm.isDue(.claude, used(3000, seen: 4000), .background, now: now))
+        #expect(!rhythm.isDue(.claude, used(100, seen: 200), .looking, now: now))
+        #expect(rhythm.isDue(.claude, used(5000, seen: 4000), .looking, now: now))
+        rhythm.note(.claude, answered: false, now: ago(400))
+        #expect(!rhythm.isDue(.claude, used(100, seen: 4000), .looking, now: now)) // It didn't answer
+        #expect(rhythm.isDue(.claude, used(100, seen: 4000), .pressed, now: now))
+        #expect(!rhythm.isDue(.claude, used(100, seen: 60), .pressed, now: now))
+        #expect(rhythm.isDue(.gpt, used(100, seen: 4000), .looking, now: now))
+    }
+}
+
+/// Small scripts play the agents' programs.
+@Suite struct AskerTests {
+    let home = Home()
+
+    private func program(_ name: String, _ script: String) {
+        home.write("bin/" + name, "#!/bin/sh\n" + script)
+        try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.path + "/bin/" + name)
+    }
+    private func ask(_ agent: Agent) -> [Limit]? { Asker(home: home.path, folders: [home.path + "/bin"]).ask(agent) }
+
+    @Test func withoutTheProgramsThereIsNoAnswer() {
+        #expect(Agent.allCases.allSatisfy { ask($0) == nil })
+    }
+
+    @Test func claudeIsStoppedOnceItHasNotedTheLimits() {
+        program("claude", #"""
+        [ "$1 $2" = "-p /usage" ] || exit 1
+        echo '{"cachedUsageUtilization":{"fetchedAtMs":1798594400000,"utilization":{"five_hour":{"utilization":0,"resets_at":null},"seven_day":{"utilization":44,"resets_at":"2027-01-04T12:00:00+00:00"}}}}' > "$HOME/.claude.json"
+        exec sleep 30
+        """#)
+        let start = Date()
+        #expect(ask(.claude) == [Limit(name: "5h", left: 1, resets: nil, seen: now), Limit(name: "week", left: 0.56, resets: Timestamp.parse("2027-01-04T12:00:00Z"), seen: now)])
+        #expect(Date().timeIntervalSince(start) < 14)
+    }
+
+    @Test func codexAnswersAfterAGreeting() {
+        program("codex", #"""
+        read hello; case "$hello" in *initialize*) ;; *) exit 1;; esac
+        echo '{"method":"something/else","params":{}}'; echo '{"id":1,"result":{}}'
+        read ready; read question; case "$question" in *account/rateLimits/read*) ;; *) exit 1;; esac
+        echo '{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":0,"windowDurationMins":300,"resetsAt":1798717092},"secondary":{"usedPercent":61,"windowDurationMins":10080,"resetsAt":1799200458}}}}'
+        read end
+        """#)
+        let limits = ask(.gpt)
+        #expect(limits?.map(\.name) == ["5h", "week"])
+        #expect(limits?.map(\.resets) == [nil, Date(timeIntervalSince1970: 1_799_200_458)])
+        program("codex", "read hello; echo nonsense; exit 1")
+        #expect(ask(.gpt) == nil)
+    }
+
+    @Test func anOldAntigravityIsNotAsked() {
+        let answer = #"""
+        [ "$1" = "--version" ] && { echo VERSION; exit 0; }
+        touch "$HOME/asked"
+        echo '{"command":{"data":{"groups":[{"buckets":[{"id":"gemini-weekly","remaining_fraction":0.85,"reset_time":"2027-01-02T23:48:01Z"},{"id":"gemini-5h","remaining_fraction":1,"reset_time":"2026-12-31T16:14:04Z"}]},{"buckets":[{"id":"3p-5h","remaining_fraction":0.1}]}]}}}'
+        """#
+        program("agy", answer.replacingOccurrences(of: "VERSION", with: "1.5.9"))
+        #expect(ask(.gemini) == nil)
+        #expect(!FileManager.default.fileExists(atPath: home.path + "/asked"))
+        program("agy", answer.replacingOccurrences(of: "VERSION", with: "1.10.0"))
+        #expect(ask(.gemini)?.map { [$0.name, "\($0.left)", $0.resets == nil ? "" : "resets"] } == [["week", "0.85", "resets"], ["5h", "1.0", ""]])
+    }
+}
+@Suite struct TryTests {
+    @Test(arguments: [Agent.gpt, .gemini]) func hang(agent: Agent) {
+        let start = Date(); let a = Asker(home: "/tmp/pg-h", folders: ["/tmp/pg-h/bin"]).ask(agent)
+        print("HANG", agent, a as Any, Date().timeIntervalSince(start))
     }
 }

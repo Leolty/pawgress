@@ -9,7 +9,7 @@ func printStatus() {
     print(String(format: "read in %.0f ms", Date().timeIntervalSince(now) * 1000))
     for agent in Agent.allCases {
         let status = statuses[agent]!
-        print("\n\(agent.name): \(Mood(status.leading, now: now).rawValue), \(status.workingCount) working")
+        print("\n\(agent.name): \(Mood(status, now: now).rawValue), \(status.workingCount) working" + (status.canGoOn(now: now).map { ", can go on \($0.formatted())" } ?? ""))
         for limit in status.limits { print("  \(limit.name): \(Int((limit.left * 100).rounded()))% left, resets \(limit.resets?.formatted() ?? "after the next use"), seen \(limit.seen.formatted())") }
         for chat in status.recent {
             let (word, date): (String, Date) = switch chat.state {
@@ -19,6 +19,14 @@ func printStatus() {
             }
             if now.timeIntervalSince(date) < 3 * 86400 { print("  \(chat.id.prefix(8))  \(word) \(date.formatted(date: .numeric, time: .standard))  \(chat.title.prefix(50))") }
         }
+    }
+}
+
+/// Asks the agents' own programs for the limits, like the app does.
+func printAnswers() {
+    for agent in Agent.allCases {
+        let start = Date(), limits = Asker().ask(agent)
+        print(String(format: "\(agent.name), after %.1f s:", Date().timeIntervalSince(start)), limits?.map { "\($0.name) \(Int(($0.left * 100).rounded()))% left, resets \($0.resets?.formatted() ?? "after the next use")" }.joined(separator: "; ") ?? "no answer")
     }
 }
 
@@ -67,7 +75,7 @@ func drawNotch(to path: String, moods: [[Mood]], preferences: Preferences, chose
     ]
     var statuses: [Agent: AgentStatus] = [:]
     for (i, agent) in Agent.allCases.enumerated() {
-        statuses[agent] = AgentStatus(chats: moods[i % moods.count].enumerated().map { Chat(id: "a\($0)", title: titles[(i + $0) % 3], state: state($1)) } + [Chat(id: "b", title: titles[(i + 1) % 3], state: .ended(at: now - 9000 * Double(i + 1), failed: false)), Chat(id: "c", title: titles[(i + 2) % 3], state: .ended(at: now - 90_000 * Double(i + 1), failed: false))], limits: limits[i])
+        statuses[agent] = AgentStatus(chats: moods[i % moods.count].enumerated().map { Chat(id: "a\($0)", title: titles[(i + $0) % 3], state: state($1), stop: $1 == .dizzy ? LimitStop(until: now + 2000) : nil) } + [Chat(id: "b", title: titles[(i + 1) % 3], state: .ended(at: now - 9000 * Double(i + 1), failed: false)), Chat(id: "c", title: titles[(i + 2) % 3], state: .ended(at: now - 90_000 * Double(i + 1), failed: false))], limits: limits[i].map { moods[i % moods.count].first == .dizzy && $0.name == "5h" ? Limit(name: "5h", left: 0, resets: now + 2000, seen: now) : $0 })
     }
     let scale: CGFloat = 2, size = NotchView(notch: CGSize(width: 185, height: 32), preferences: preferences).frame.size
     let context = canvas(Int(size.width * scale) * 2, Int(size.height * scale))
@@ -108,6 +116,7 @@ func drawNotch(to path: String, moods: [[Mood]], preferences: Preferences, chose
 let arguments = Array(CommandLine.arguments.dropFirst())
 switch (arguments.first, arguments.count) {
 case ("status", 1): printStatus()
+case ("ask", 1): printAnswers()
 case ("film", 2): try MainActor.assumeIsolated { try film(to: arguments[1]) }
 case ("icon", 2): try drawIcon(to: arguments[1])
 case ("notch", 3...5):
@@ -117,6 +126,7 @@ case ("notch", 3...5):
 default:
     print("""
     usage: pawshot status
+           pawshot ask
            pawshot film <folder>
            pawshot icon <folder.iconset>
            pawshot notch <file.png> <mood,mood,mood> [preferences as JSON] [agent to click]

@@ -227,7 +227,7 @@ final class CardView: NSView {
         (self.status, self.preferences, self.limitCount, self.now) = (status, preferences, limits, now)
         needsDisplay = true
         setAccessibilityRole(canPress ? .button : .staticText)
-        setAccessibilityLabel(([agent.name + " " + Words.state(status, now: now)] + self.limits.map { "\($0.name) limit \(Words.share($0, used: preferences.countsUsed))" }).joined(separator: ", "))
+        setAccessibilityLabel(([agent.name + " " + Words.state(status, now: now)] + self.limits.map { "\($0.name) limit \(Words.share($0, used: preferences.countsUsed)), \(Words.resetsShort($0, now: now))" }).joined(separator: ", "))
         toolTip = title.isEmpty ? nil : title
     }
 
@@ -246,12 +246,12 @@ final class CardView: NSView {
     // MARK: Layout
 
     private static let words: CGFloat = 78
-    private var limitHeight: CGFloat { preferences.detail == .full ? 35 : 23 }
+    private static let limitHeight: CGFloat = 35
     var picture: CGRect { CGRect(x: ((bounds.width - 54) / 2).rounded(), y: 10, width: 54, height: 62) }
-    var height: CGFloat { Self.words + 37 + (hasTitle ? 17 : 0) + (limitCount == 0 ? 8 : 9 + limitHeight * CGFloat(limitCount) + 3) }
+    var height: CGFloat { Self.words + 37 + (hasTitle ? 17 : 0) + (limitCount == 0 ? 8 : 9 + Self.limitHeight * CGFloat(limitCount) + 3) }
 
     override func draw(_ dirtyRect: NSRect) {
-        let mood = Mood(status.leading, now: now)
+        let mood = Mood(status, now: now)
         drawStage(mood)
         let inner = bounds.insetBy(dx: 11, dy: 0)
         write(agent.name, rounded(11.5, .semibold), NSColor(white: 1, alpha: 0.6), CGRect(x: inner.minX, y: Self.words, width: inner.width, height: 15), .center)
@@ -261,9 +261,8 @@ final class CardView: NSView {
             write(waiting == 1 ? "1 chat waits for you" : "\(waiting) chats wait for you", rounded(11, .semibold), Mood.waiting.color, CGRect(x: inner.minX, y: Self.words + 35, width: inner.width, height: 15), .center)
         } else if !title.isEmpty { write(title, .systemFont(ofSize: 11), NSColor(white: 1, alpha: 0.55), CGRect(x: inner.minX, y: Self.words + 35, width: inner.width, height: 15), .center) }
         guard limitCount > 0 else { return }
-        let top = height - 3 - limitHeight * CGFloat(limitCount)
-        if limits.isEmpty { write("No limits known", rounded(10.5, .medium), NSColor(white: 1, alpha: 0.3), CGRect(x: inner.minX, y: top + limitHeight * CGFloat(limitCount) / 2 - 9, width: inner.width, height: 14), .center) }
-        for (i, limit) in limits.enumerated() { drawLimit(limit, CGRect(x: inner.minX, y: top + limitHeight * CGFloat(i), width: inner.width, height: limitHeight)) }
+        let top = height - 3 - Self.limitHeight * CGFloat(limitCount)
+        for (i, limit) in limits.enumerated() { drawLimit(limit, CGRect(x: inner.minX, y: top + Self.limitHeight * CGFloat(i), width: inner.width, height: Self.limitHeight)) }
     }
 
     /// Light in the color of the mood falls on the creature and on the floor.
@@ -290,15 +289,15 @@ final class CardView: NSView {
         let bar = CGRect(x: area.minX, y: area.minY + 14.5, width: area.width, height: 3.5)
         NSColor(white: 1, alpha: 0.13).setFill()
         NSBezierPath(roundedRect: bar, xRadius: 1.75, yRadius: 1.75).fill()
-        if share > 0.004 {
+        if share > 0.004, !limit.hasReset {
             color.setFill()
             NSBezierPath(roundedRect: CGRect(x: bar.minX, y: bar.minY, width: max(3.5, bar.width * min(1, share)), height: bar.height), xRadius: 1.75, yRadius: 1.75).fill()
         }
-        if preferences.detail == .full { write(Words.resetsShort(limit, now: now), rounded(9.5, .medium), NSColor(white: 1, alpha: 0.38), CGRect(x: area.minX, y: area.minY + 19, width: area.width, height: 12)) }
+        write(Words.resetsShort(limit, now: now), rounded(9.5, .medium), NSColor(white: 1, alpha: 0.45), CGRect(x: area.minX, y: area.minY + 19, width: area.width, height: 12))
     }
 }
 
-/// The last chats, and when the limits start over.
+/// The last chats, and exactly when the limits start over.
 @MainActor
 final class MoreView: NSView {
     struct Line: Equatable {

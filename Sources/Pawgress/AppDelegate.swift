@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             MainActor.assumeIsolated { self?.pointerMoved() }
             return event
         } as Any)
+        reader.set(asked: preferences.asked)
         reader.start { [weak self] in self?.receive($0) }
         // There is no window and no icon in the Dock, so somebody new has to be told where to look.
         if Store.isFirstLaunch() { settings.show(welcome: true) }
@@ -55,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func applyPreferences() {
         preferences = Store.saved
         panel?.apply(preferences)
+        reader.set(asked: preferences.asked)
     }
 
     // MARK: Showing
@@ -167,6 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setOpen(_ open: Bool) {
         if open { refresh() }
         panel?.view.setOpen(open)
+        reader.set(isLooking: open)
         panel?.ignoresMouseEvents = !open
     }
 

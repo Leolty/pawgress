@@ -14,6 +14,7 @@ enum Words {
 
     static func state(_ status: AgentStatus, now: Date) -> String {
         guard let leading = status.leading else { return "not used yet" }
+        if let free = status.canGoOn(now: now) { return free > now ? "back in " + duration(free.timeIntervalSince(now)) : "ready again" }
         return status.workingCount > 1 ? "\(status.workingCount) chats working" : state(leading, now: now)
     }
 
@@ -30,6 +31,7 @@ enum Words {
     static func short(_ status: AgentStatus, now: Date) -> String {
         func rough(_ seconds: TimeInterval) -> String { duration(seconds < 3600 ? seconds : (seconds / 3600).rounded(.down) * 3600) }
         guard let leading = status.leading else { return "Not used yet" }
+        if let free = status.canGoOn(now: now) { return free > now ? "Back in " + rough(free.timeIntervalSince(now)) : "Ready again" }
         switch leading.state {
         case .working where status.workingCount > 1: return "\(status.workingCount) chats working"
         case .working(let since): return now.timeIntervalSince(since) < 60 ? "Working" : "Working " + rough(now.timeIntervalSince(since))
@@ -41,17 +43,18 @@ enum Words {
     }
 
     static func share(_ limit: Limit, used: Bool) -> String {
-        "\(Int(((used ? 1 - limit.left : limit.left) * 100).rounded()))% \(used ? "used" : "left")"
+        limit.hasReset ? "–" : "\(Int(((used ? 1 - limit.left : limit.left) * 100).rounded()))% \(used ? "used" : "left")"
     }
 
     static func resets(_ limit: Limit, now: Date) -> String {
         guard let resets = limit.resets else { return "starts with the next message" }
+        if limit.hasReset { return "has reset, there is no new number yet" }
         let far = resets.timeIntervalSince(now) > 86400
         return "resets " + resets.formatted(far ? .dateTime.weekday(.abbreviated).hour().minute() : .dateTime.hour().minute()) + ", in " + duration(resets.timeIntervalSince(now))
     }
 
     static func resetsShort(_ limit: Limit, now: Date) -> String {
-        limit.resets.map { "resets in " + duration($0.timeIntervalSince(now)) } ?? "not started"
+        limit.hasReset ? "has reset" : limit.resets.map { "resets in " + duration($0.timeIntervalSince(now)) } ?? "not started"
     }
 
     /// Only worth a mention when a number is not from right now.

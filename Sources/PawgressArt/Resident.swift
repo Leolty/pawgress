@@ -46,7 +46,7 @@ final class Resident {
     }
 
     func show(_ status: AgentStatus, now: Date) {
-        let old = mood, mood = Mood(status.leading, now: now), news = status.news(since: self.status, now: now)
+        let old = mood, mood = Mood(status, now: now), news = status.news(since: self.status, now: now)
         self.status = status
         self.mood = mood
         if mood != old { pose(from: old) } else if mood == .working, news == .finished, motion != .still {

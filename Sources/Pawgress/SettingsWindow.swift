@@ -113,6 +113,8 @@ struct SettingsView: View {
                             Text("What is left").tag(false)
                             Text("What is used").tag(true)
                         }
+                        Toggle("Keep limits up to date", isOn: $store.preferences.asksForLimits)
+                        Text("Now and then, Pawgress asks Claude Code, Codex and Antigravity for the numbers. That starts no chat and uses none of your limits.").font(.callout).foregroundStyle(.secondary)
                     }
                     Picker("Open", selection: $store.preferences.openDelay) {
                         Text("Right away").tag(0.12)
@@ -151,7 +153,7 @@ struct SettingsView: View {
     private var detailNote: String {
         switch store.preferences.detail {
         case .compact: "Only what each agent is doing."
-        case .standard: "Also the name of the chat and the limits. Click a creature for its last chats and when its limits start over."
+        case .standard: "Also the name of the chat, the limits and when they reset. Click a creature for its last chats and the exact times."
         case .full: "The last chats and limits of every agent, all at once."
         }
     }

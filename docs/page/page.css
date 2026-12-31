@@ -79,8 +79,7 @@ h2 { font-size: clamp(44px, 6.4vw, 78px); }
 .limit i { grid-column: 1 / 3; height: 3.5px; border-radius: 2px; background: rgb(255 255 255 / 0.13); overflow: hidden; }
 .limit u { display: block; height: 100%; border-radius: 2px; background: currentColor; }
 .limit.low { color: #ff806b; }
-.limit small { display: none; grid-column: 1 / 3; font-size: 9.5px; line-height: 12px; color: rgb(255 255 255 / 0.4); font-weight: 500; }
-[data-detail='full'] .limit small { display: block; }
+.limit small { grid-column: 1 / 3; font-size: 9.5px; line-height: 12px; color: rgb(255 255 255 / 0.4); font-weight: 500; }
 [data-detail='compact'] :is(.title, .limits) { display: none; }
 .more { margin-top: 8px; padding: 7px 13px; border-radius: 15px; background: rgb(255 255 255 / 0.07); }
 .more p { display: flex; align-items: center; height: 20px; gap: 9px; font-size: 11.5px; }
@@ -135,7 +134,7 @@ h2 { font-size: clamp(44px, 6.4vw, 78px); }
 .wide > * { max-width: 1072px; margin-inline: auto; }
 
 .try { position: relative; height: 175vh; background: #14122b; }
-.try .stay { position: sticky; top: 0; min-height: 100vh; min-height: 100svh; padding: 336px 24px 32px; display: flex; flex-direction: column; justify-content: center; }
+.try .stay { position: sticky; top: 0; min-height: 100vh; min-height: 100svh; padding: 360px 24px 32px; display: flex; flex-direction: column; justify-content: center; }
 .try .stay > * { width: 100%; max-width: 1072px; margin-inline: auto; }
 .try h2 { font-size: clamp(38px, 4.8vw, 58px); text-align: center; }
 .try .say { text-align: center; margin-top: 10px; font-size: 16.5px; }
@@ -191,12 +190,12 @@ footer p { max-width: 720px; margin: 0 auto 10px; }
   .rack { max-width: 420px; width: 100%; margin-inline: auto; }
   .facts { grid-template-columns: 1fr; }
   .try { height: auto; }
-  .try .stay { position: static; min-height: 0; padding: 330px 16px 60px; }
+  .try .stay { position: static; min-height: 0; padding: 354px 16px 60px; }
   .desks { grid-template-columns: 1fr; }
   .log { height: 82px; }
   .morning .get { padding-bottom: 300px; }
 }
-@media (max-height: 760px) and (min-width: 861px) { .log { height: 82px; } .try .stay { padding-top: 312px; } .try .say { display: none; } }
+@media (max-height: 760px) and (min-width: 861px) { .log { height: 82px; } .try .stay { padding-top: 336px; } .try .say { display: none; } }
 
 /* Without scripts, or for people who want no motion */
 html:not(.live) :is(.menubar time, .notch, .caption, .hint, .big, .moods canvas, .try, .rack .stage, .swatches, .all, .needs) { display: none; }

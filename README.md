@@ -50,7 +50,7 @@ You give three agents something to do and go back to your own work. Then you won
 
 **Several chats at once?** The creature types as long as one of them is working. A small number says how many are, and a yellow **!** that another one waits for you. When one is done, it jumps and goes back to work.
 
-**Point at the notch** for the names of the chats and what is left of your usage limits. Click a card for the last chats of that agent, and when its limits start over. The pin keeps the panel open.
+**Point at the notch** for the names of the chats, what is left of your usage limits and when they reset. Click a card for the last chats of that agent and the exact times. The pin keeps the panel open.
 
 ## Make it yours
 
@@ -80,23 +80,23 @@ There is nothing to set up. The app has no icon in the Dock or the menu bar. To 
 
 ## Light and private
 
-- **It only looks.** Pawgress can’t control an agent. It needs no hooks, asks for no permissions and never goes online.
+- **It only looks.** Pawgress can’t control an agent. It needs no hooks, asks for no permissions and never goes online itself.
 - **It’s light.** Every picture is drawn in advance, and macOS plays them. On an M1 Pro that takes less than half a percent of one processor core, and about 20 MB of memory.
 - **It stays out of the way.** The creatures live in the menu bar, and clicks go through them. On a Mac without a notch, they stand in the middle of the menu bar.
 
 ## Where it looks
 
-It needs no hooks, and works the same whether a chat is in Orca, a terminal or the agent's own app. Everything is read from files on your Mac, and no login is touched.
+It needs no hooks, and works the same whether a chat is in a terminal, in the agent's own app or in an app like Orca. It shows the agents on this Mac, not the ones on a server. Everything is read from files on your Mac, except for the current limits.
 
 | Agent | State and time | Usage limits |
 | --- | --- | --- |
-| Claude | `~/.claude/sessions`, and the end of the chats in `~/.claude/projects` | the last ones noted in `~/.claude.json` |
-| Codex | the databases in `~/.codex` | the end of the chats in `~/.codex/sessions` |
-| Gemini | the chats in `~/.gemini/antigravity`, `~/.gemini/antigravity-cli` and Orca's `agy-sessions` | only from Orca |
+| Claude | `~/.claude/sessions`, and the end of the chats in `~/.claude/projects` | `~/.claude.json`, and Claude Code's `/usage` |
+| Codex | the databases in `~/.codex` | the end of the chats in `~/.codex/sessions`, and `codex app-server` |
+| Gemini | the chats in `~/.gemini/antigravity`, `~/.gemini/antigravity-cli` and Orca's `agy-sessions` | `agy usage` |
 
-If you use Orca, it also keeps the limits of all three in `orca-usage-readings.json`, and the newest number wins. The ones of Gemini are nowhere else, so they only change while Orca runs.
+For the current limits, Pawgress asks the agents' own programs, which are signed in already. It never sees a login. Asking starts no chat and uses none of your limits, and it happens at most every 5 minutes, when you open the panel or after an agent has worked. The refresh button asks sooner. You can turn it off in the settings. The limits of Gemini need `agy`, the command line program of Antigravity.
 
-None of these files are documented, so an update of an agent can break its creature. If that happens, [tell me](https://github.com/Leolty/pawgress/issues/new/choose). `swift run pawshot status` prints what Pawgress sees.
+Most of this is not documented, so an update of an agent can break its creature. If that happens, [tell me](https://github.com/Leolty/pawgress/issues/new/choose). `swift run pawshot status` prints what Pawgress sees, and `swift run pawshot ask` asks for the limits.
 
 ## Building
 

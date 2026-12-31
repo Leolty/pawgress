@@ -1,19 +1,18 @@
 import Foundation
 
-/// Reads all three agents. It only ever looks at files, so it works the same with Orca open or closed.
+/// Reads all three agents. It only ever looks at files.
 public final class Watcher {
     private let home: String
     private var claude: ClaudeReader
     private var codex: CodexReader
     private var antigravity: AntigravityReader
-    private var orca: OrcaReadings
+    private var answers: [Agent: [Limit]] = [:]
 
     public init(home: String = NSHomeDirectory()) {
         self.home = home
         claude = ClaudeReader(home: home)
         codex = CodexReader(home: home)
         antigravity = AntigravityReader(home: home)
-        orca = OrcaReadings(home: home)
     }
 
     /// Forgets what is known, so that the next look starts from nothing.
@@ -21,15 +20,14 @@ public final class Watcher {
         claude = ClaudeReader(home: home)
         codex = CodexReader(home: home)
         antigravity = AntigravityReader(home: home)
-        orca = OrcaReadings(home: home)
     }
 
+    /// Keeps what an agent's own program has answered.
+    public func note(_ limits: [Limit], for agent: Agent) { answers[agent] = limits }
+
     public func read(now: Date = Date()) -> [Agent: AgentStatus] {
-        let noted = orca.read()
         func status(_ agent: Agent, _ chats: [Chat], _ limits: [Limit]) -> AgentStatus {
-            var status = AgentStatus(chats: chats)
-            status.limits = Limit.newest(limits + (noted[agent] ?? []), lastUse: status.lastUse(now: now), now: now)
-            return status
+            AgentStatus(chats: chats, limits: Limit.newest(limits + (answers[agent] ?? []), now: now))
         }
         return [
             .claude: status(.claude, claude.read(now: now), claude.readLimits()),
