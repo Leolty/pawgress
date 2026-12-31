@@ -113,6 +113,6 @@ The creatures are code, too: [Contributing](CONTRIBUTING.md) shows how to change
 
 ## Credits
 
-Built by Claude Opus 5.6, directed by [Leolty](https://github.com/Leolty).
+Built by [Claude Opus 5.6](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6), directed by [Leolty](https://github.com/Leolty).
 
 The code and the drawings are available under the [MIT License](LICENSE). Claude’s creature follows the one in Claude Code, and the small logos stand for Claude, Codex and Antigravity. Those names and logos belong to their owners, who have nothing to do with this app, and the license does not cover them. The page uses the font [Jersey 10](https://github.com/scfried/soft-type-jersey) under the [Open Font License](docs/page/OFL.txt).
