@@ -22,7 +22,7 @@
   <a href="https://github.com/Leolty/pawgress/releases/latest"><img src="https://img.shields.io/github/v/release/Leolty/pawgress?label=release&style=flat-square&labelColor=1a1834&color=ffb27d" alt="Latest release"></a>
   <a href="https://github.com/Leolty/pawgress/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/Leolty/pawgress/test.yml?branch=main&label=tests&style=flat-square&labelColor=1a1834" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffb27d?style=flat-square&labelColor=1a1834" alt="MIT License"></a>
-  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/built_by-Claude_Code_%C2%B7_Opus_5.6-ffb27d?style=flat-square&labelColor=1a1834&logo=claude&logoColor=white" alt="Built by Claude Code, Opus 5.6"></a>
+  <img src="https://img.shields.io/badge/built_by-Claude_Opus_5.6-ffb27d?style=flat-square&labelColor=1a1834" alt="Built by Claude Opus 5.6">
 </p>
 
 You give three agents something to do and go back to your own work. Then you wonder: is it done yet? Since when? So you open a window to check, and then another one.
@@ -113,6 +113,6 @@ The creatures are code, too: [Contributing](CONTRIBUTING.md) shows how to change
 
 ## Credits
 
-Built by [Claude Code](https://claude.com/claude-code) (Opus 5.6), directed by [Leolty](https://github.com/Leolty).
+Built by Claude Opus 5.6, directed by [Leolty](https://github.com/Leolty).
 
 The code and the drawings are available under the [MIT License](LICENSE). Claude’s creature follows the one in Claude Code, and the small logos stand for Claude, Codex and Antigravity. Those names and logos belong to their owners, who have nothing to do with this app, and the license does not cover them. The page uses the font [Jersey 10](https://github.com/scfried/soft-type-jersey) under the [Open Font License](docs/page/OFL.txt).
